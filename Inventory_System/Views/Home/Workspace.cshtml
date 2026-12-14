@@ -1,0 +1,108 @@
+@model Inventory_System.Models.WorkspacePageViewModel
+
+<section class="dashboard">
+    <header class="topbar">
+        <div class="page-heading">
+            <button class="icon-button mobile-menu-button" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <div>
+                <p class="eyebrow">WORKSPACE</p>
+                <h1>@Model.Title</h1>
+                <p class="page-subtitle">@Model.Description</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <a class="button-secondary" asp-controller="Home" asp-action="Index">Dashboard</a>
+        </div>
+    </header>
+
+    <div class="dashboard-content">
+        @if (TempData["Notice"] is string notice)
+        {
+            <p class="workspace-alert" role="status">@notice</p>
+        }
+
+        @if (Model.Metrics.Count > 0)
+        {
+            <section class="stats-grid" aria-label="@Model.Title summary">
+                @foreach (var metric in Model.Metrics)
+                {
+                    <article class="stat-card">
+                        <div class="stat-top"><span>@metric.Label</span></div>
+                        <div class="stat-bottom"><strong>@metric.Value</strong></div>
+                        <span class="stat-note">@metric.Detail</span>
+                    </article>
+                }
+            </section>
+        }
+
+        @if (Model.Note is not null)
+        {
+            <p class="workspace-note">@Model.Note</p>
+        }
+
+        <section class="panel inventory-panel" aria-label="@Model.TableTitle">
+            <div class="panel-heading inventory-heading">
+                <div><h2>@Model.TableTitle</h2><p>@Model.Rows.Count.ToString("N0") records</p></div>
+                @if (Model.ResourceController is not null)
+                {
+                    <a class="button-secondary" href="@Url.Action("Create", Model.ResourceController)">Add new</a>
+                }
+            </div>
+            @if (Model.Rows.Count > 0)
+            {
+                <div class="table-wrap">
+                    <table class="inventory-table">
+                        <thead>
+                            <tr>
+                                @foreach (var column in Model.Columns)
+                                {
+                                    <th scope="col">@column</th>
+                                }
+                                @if (Model.ResourceController is not null)
+                                {
+                                    <th scope="col">Actions</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    @foreach (var value in row.Cells)
+                                    {
+                                        <td>@value</td>
+                                    }
+                                    @if (Model.ResourceController is not null && row.Id.HasValue)
+                                    {
+                                        <td>
+                                            <div class="table-actions">
+                                                <a class="row-action" href="@Url.Action("Edit", Model.ResourceController, new { id = row.Id })" aria-label="Edit record">✎</a>
+                                                <form method="post" action="@Url.Action("Delete", Model.ResourceController)" onsubmit="return confirm('Delete this record?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@row.Id" />
+                                                    <button class="row-action delete-action" type="submit" aria-label="Delete record">×</button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <span>⌕</span>
+                    <strong>No records yet</strong>
+                    <p>@Model.EmptyMessage</p>
+                </div>
+            }
+        </section>
+
+        <footer class="dashboard-footer"><span>© 2026 Invento Inventory</span><span>All systems operational <i></i></span></footer>
+    </div>
+</section>

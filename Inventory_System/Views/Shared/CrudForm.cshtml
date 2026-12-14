@@ -1,0 +1,71 @@
+@model Inventory_System.Models.CrudFormViewModel
+
+@{
+    var formUrl = Model.RouteId.HasValue
+        ? Url.Action(Model.PostAction, Model.Controller, new { id = Model.RouteId })
+        : Url.Action(Model.PostAction, Model.Controller);
+}
+
+<section class="dashboard">
+    <header class="topbar">
+        <div class="page-heading">
+            <button class="icon-button mobile-menu-button" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <div>
+                <p class="eyebrow">MANAGE RECORDS</p>
+                <h1>@Model.Title</h1>
+                <p class="page-subtitle">@Model.Description</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <a class="button-secondary" href="@Url.Action(Model.BackAction, Model.BackController)">Cancel</a>
+        </div>
+    </header>
+
+    <div class="dashboard-content">
+        <section class="panel crud-panel">
+            <form method="post" action="@formUrl" class="crud-form">
+                @Html.AntiForgeryToken()
+                @Html.ValidationSummary(false, "", new { @class = "form-validation" })
+                @foreach (var field in Model.Fields)
+                {
+                    <div class="form-field">
+                        <label for="@field.Name">@field.Label</label>
+                        @if (field.Options.Count > 0)
+                        {
+                            <select id="@field.Name" name="@field.Name" required="@(field.Required ? "required" : null)">
+                                @foreach (var option in field.Options)
+                                {
+                                    if (option.Value == field.Value)
+                                    {
+                                        <option value="@option.Value" selected>@option.Label</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@option.Value">@option.Label</option>
+                                    }
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input id="@field.Name"
+                                   name="@field.Name"
+                                   type="@field.Type"
+                                   value="@field.Value"
+                                   required="@(field.Required ? "required" : null)"
+                                   step="@field.Step"
+                                   min="@field.Minimum" />
+                        }
+                    </div>
+                }
+                <div class="form-actions">
+                    <button class="button-primary" type="submit">Save changes</button>
+                    <a class="button-secondary" href="@Url.Action(Model.BackAction, Model.BackController)">Cancel</a>
+                </div>
+            </form>
+        </section>
+        <footer class="dashboard-footer"><span>© 2026 Invento Inventory</span><span>Changes are saved to the database</span></footer>
+    </div>
+</section>
