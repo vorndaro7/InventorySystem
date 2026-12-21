@@ -1,10 +1,13 @@
+﻿using System;
+using System.Collections.Generic;
+
 namespace Inventory_System.Models;
 
-public class Warehouse
+public partial class Warehouse
 {
     public int Id { get; set; }
 
-    public string Name { get; set; } = string.Empty;
+    public string Name { get; set; } = null!;
 
     public string? Address { get; set; }
 

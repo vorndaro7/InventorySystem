@@ -1,15 +1,24 @@
 using System.Globalization;
+using System.Security.Claims;
 using Inventory_System.Models;
+using Inventory_System.Services;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class PurchaseOrdersController : CrudControllerBase
 {
-    public PurchaseOrdersController(ApplicationDbContext context) : base(context)
+    private readonly IStockService _stockService;
+    private readonly ILogger<PurchaseOrdersController> _logger;
+
+    public PurchaseOrdersController(ApplicationDbContext context, IStockService stockService, ILogger<PurchaseOrdersController> logger) : base(context)
     {
+        _stockService = stockService;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -25,8 +34,20 @@ public class PurchaseOrdersController : CrudControllerBase
             return await FormAsync(input, null);
         }
 
-        Context.PurchaseOrders.Add(ToEntity(input));
-        await Context.SaveChangesAsync();
+        var order = ToEntity(input);
+        Context.PurchaseOrders.Add(order);
+        if (order.Status == "Received")
+        {
+            order.StockApplied = true;
+            try { await _stockService.ApplyAsync(order.ProductId, order.Quantity, $"Purchase order {order.OrderNumber}", User.FindFirstValue(ClaimTypes.NameIdentifier), new StockIn()); }
+            catch (InvalidOperationException) { ModelState.AddModelError(string.Empty, "Could not receive this order because the stock movement is invalid."); return await FormAsync(input, null); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not receive purchase order {OrderNumber}.", order.OrderNumber); ModelState.AddModelError(string.Empty, "Could not save the purchase order and its stock movement."); return await FormAsync(input, null); }
+        }
+        else
+        {
+            try { await Context.SaveChangesAsync(); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create purchase order {OrderNumber}.", order.OrderNumber); ModelState.AddModelError(string.Empty, "Could not save. This order number may already exist."); return await FormAsync(input, null); }
+        }
         TempData["Notice"] = "Purchase order added.";
         return RedirectToAction("PurchaseOrders", "Home");
     }
@@ -38,6 +59,12 @@ public class PurchaseOrdersController : CrudControllerBase
         if (order is null)
         {
             return NotFound();
+        }
+
+        if (order.StockApplied)
+        {
+            TempData["Notice"] = "This received order cannot be changed. Correct stock with a stock adjustment.";
+            return RedirectToAction("PurchaseOrders", "Home");
         }
 
         return await FormAsync(ToInput(order), id);
@@ -53,12 +80,19 @@ public class PurchaseOrdersController : CrudControllerBase
             return NotFound();
         }
 
+        if (order.StockApplied)
+        {
+            TempData["Notice"] = "This received order cannot be changed. Correct stock with a stock adjustment.";
+            return RedirectToAction("PurchaseOrders", "Home");
+        }
+
         await ValidateInputAsync(input, id);
         if (!ModelState.IsValid)
         {
             return await FormAsync(input, id);
         }
 
+        var wasStockApplied = order.StockApplied;
         order.OrderNumber = input.OrderNumber.Trim();
         order.SupplierId = input.SupplierId;
         order.ProductId = input.ProductId;
@@ -67,7 +101,18 @@ public class PurchaseOrdersController : CrudControllerBase
         order.Status = input.Status;
         order.OrderDate = input.OrderDate.Date;
         order.ExpectedDate = input.ExpectedDate.Date;
-        await Context.SaveChangesAsync();
+        if (order.Status == "Received" && !wasStockApplied)
+        {
+            order.StockApplied = true;
+            try { await _stockService.ApplyAsync(order.ProductId, order.Quantity, $"Purchase order {order.OrderNumber}", User.FindFirstValue(ClaimTypes.NameIdentifier), new StockIn()); }
+            catch (InvalidOperationException) { ModelState.AddModelError(string.Empty, "Could not receive this order because the stock movement is invalid."); return await FormAsync(input, id); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not receive purchase order {OrderId}.", id); ModelState.AddModelError(string.Empty, "Could not save the purchase order and its stock movement."); return await FormAsync(input, id); }
+        }
+        else
+        {
+            try { await Context.SaveChangesAsync(); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update purchase order {OrderId}.", id); ModelState.AddModelError(string.Empty, "Could not save. This order number may already exist."); return await FormAsync(input, id); }
+        }
         TempData["Notice"] = "Purchase order updated.";
         return RedirectToAction("PurchaseOrders", "Home");
     }
@@ -82,8 +127,15 @@ public class PurchaseOrdersController : CrudControllerBase
             return NotFound();
         }
 
+        if (order.StockApplied)
+        {
+            TempData["Notice"] = "This received order cannot be deleted. Correct stock with a stock adjustment.";
+            return RedirectToAction("PurchaseOrders", "Home");
+        }
+
         Context.PurchaseOrders.Remove(order);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete purchase order {OrderId}.", id); TempData["Notice"] = "Could not delete this purchase order."; return RedirectToAction("PurchaseOrders", "Home"); }
         TempData["Notice"] = "Purchase order deleted.";
         return RedirectToAction("PurchaseOrders", "Home");
     }

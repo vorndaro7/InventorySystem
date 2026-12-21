@@ -28,6 +28,8 @@ public class ApplicationDbContext : IdentityDbContext
 
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
 
+    public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -59,9 +61,10 @@ public class ApplicationDbContext : IdentityDbContext
             entity.Property(product => product.Name).HasColumnName("name").HasMaxLength(150).IsRequired();
             entity.Property(product => product.Sku).HasColumnName("sku").HasMaxLength(100).IsRequired();
             entity.Property(product => product.Price).HasColumnName("price").HasPrecision(10, 2);
-            entity.Property(product => product.Units).HasColumnName("stock_quantity");
+            entity.Property(product => product.Units).HasColumnName("stock_quantity").IsConcurrencyToken();
             entity.Property(product => product.LowStockThreshold).HasColumnName("low_stock_threshold");
             entity.Property(product => product.CategoryId).HasColumnName("category_id");
+            entity.Property(product => product.SupplierId).HasColumnName("supplier_id");
             entity.Property(product => product.Location).HasColumnName("location").HasMaxLength(100).IsRequired();
             entity.Property(product => product.Icon).HasColumnName("icon").HasMaxLength(32).IsRequired();
             entity.Property(product => product.CreatedAt).HasColumnName("created_at");
@@ -75,18 +78,25 @@ public class ApplicationDbContext : IdentityDbContext
                 .HasConstraintName("fk_products_category")
                 .OnDelete(DeleteBehavior.SetNull);
 
+            entity.HasIndex(product => product.SupplierId).HasDatabaseName("fk_products_supplier");
+            entity.HasOne(product => product.Supplier)
+                .WithMany(supplier => supplier.Products)
+                .HasForeignKey(product => product.SupplierId)
+                .HasConstraintName("fk_products_supplier")
+                .OnDelete(DeleteBehavior.SetNull);
+
             entity.HasData(
-                new Product { Id = 1, Name = "Wireless Headphones", Sku = "HP-401", Price = 89.99m, Units = 1245, LowStockThreshold = 150, CategoryId = 1, Location = "Warehouse A", Icon = "headphones", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 2, Name = "Women's Pleated Dress", Sku = "HB-552", Price = 54.99m, Units = 346, LowStockThreshold = 150, CategoryId = 2, Location = "Warehouse B", Icon = "dress", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 3, Name = "Leather Handbag", Sku = "WD-218", Price = 129.99m, Units = 102, LowStockThreshold = 150, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 4, Name = "Graphic Sweatshirt", Sku = "SW-309", Price = 44.99m, Units = 246, LowStockThreshold = 150, CategoryId = 2, Location = "Warehouse D", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 5, Name = "Kids Party Dress", Sku = "KD-114", Price = 39.99m, Units = 8, LowStockThreshold = 20, CategoryId = 2, Location = "Warehouse E", Icon = "dress", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 6, Name = "Studio Monitor Speaker", Sku = "AU-710", Price = 199.99m, Units = 0, LowStockThreshold = 25, CategoryId = 1, Location = "Warehouse A", Icon = "speaker", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 7, Name = "Canvas Travel Backpack", Sku = "BG-882", Price = 69.99m, Units = 58, LowStockThreshold = 100, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 8, Name = "Everyday Cotton Tee", Sku = "AP-205", Price = 24.99m, Units = 913, LowStockThreshold = 100, CategoryId = 2, Location = "Warehouse B", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 9, Name = "Bluetooth Portable Speaker", Sku = "AU-825", Price = 59.99m, Units = 74, LowStockThreshold = 100, CategoryId = 1, Location = "Warehouse A", Icon = "speaker", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 10, Name = "Classic Leather Wallet", Sku = "AC-440", Price = 34.99m, Units = 520, LowStockThreshold = 100, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
-                new Product { Id = 11, Name = "Running Performance Tee", Sku = "AP-316", Price = 29.99m, Units = 0, LowStockThreshold = 50, CategoryId = 2, Location = "Warehouse D", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) }
+                new { Id = 1, Name = "Wireless Headphones", Sku = "HP-401", Price = 89.99m, Units = 1245, LowStockThreshold = 150, CategoryId = 1, Location = "Warehouse A", Icon = "headphones", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 2, Name = "Women's Pleated Dress", Sku = "HB-552", Price = 54.99m, Units = 346, LowStockThreshold = 150, CategoryId = 2, Location = "Warehouse B", Icon = "dress", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 3, Name = "Leather Handbag", Sku = "WD-218", Price = 129.99m, Units = 102, LowStockThreshold = 150, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 4, Name = "Graphic Sweatshirt", Sku = "SW-309", Price = 44.99m, Units = 246, LowStockThreshold = 150, CategoryId = 2, Location = "Warehouse D", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 5, Name = "Kids Party Dress", Sku = "KD-114", Price = 39.99m, Units = 8, LowStockThreshold = 20, CategoryId = 2, Location = "Warehouse E", Icon = "dress", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 6, Name = "Studio Monitor Speaker", Sku = "AU-710", Price = 199.99m, Units = 0, LowStockThreshold = 25, CategoryId = 1, Location = "Warehouse A", Icon = "speaker", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 7, Name = "Canvas Travel Backpack", Sku = "BG-882", Price = 69.99m, Units = 58, LowStockThreshold = 100, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 8, Name = "Everyday Cotton Tee", Sku = "AP-205", Price = 24.99m, Units = 913, LowStockThreshold = 100, CategoryId = 2, Location = "Warehouse B", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 9, Name = "Bluetooth Portable Speaker", Sku = "AU-825", Price = 59.99m, Units = 74, LowStockThreshold = 100, CategoryId = 1, Location = "Warehouse A", Icon = "speaker", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 10, Name = "Classic Leather Wallet", Sku = "AC-440", Price = 34.99m, Units = 520, LowStockThreshold = 100, CategoryId = 3, Location = "Warehouse C", Icon = "bag", CreatedAt = new DateTime(2026, 1, 1) },
+                new { Id = 11, Name = "Running Performance Tee", Sku = "AP-316", Price = 29.99m, Units = 0, LowStockThreshold = 50, CategoryId = 2, Location = "Warehouse D", Icon = "shirt", CreatedAt = new DateTime(2026, 1, 1) }
             );
         });
 
@@ -136,6 +146,7 @@ public class ApplicationDbContext : IdentityDbContext
             entity.Property(order => order.OrderNumber).HasMaxLength(32).IsRequired();
             entity.Property(order => order.UnitCost).HasPrecision(10, 2);
             entity.Property(order => order.Status).HasMaxLength(24).IsRequired();
+            entity.Property(order => order.StockApplied).HasColumnName("stock_applied").HasDefaultValue(false);
             entity.Property(order => order.OrderDate).HasColumnType("datetime");
             entity.Property(order => order.ExpectedDate).HasColumnType("datetime");
             entity.HasIndex(order => order.OrderNumber).IsUnique();
@@ -145,7 +156,7 @@ public class ApplicationDbContext : IdentityDbContext
             entity.HasData(
                 new PurchaseOrder { Id = 1, OrderNumber = "PO-2026-031", SupplierId = 1, ProductId = 6, Quantity = 10, UnitCost = 150.00m, Status = "In transit", OrderDate = new DateTime(2026, 12, 1), ExpectedDate = new DateTime(2026, 12, 20) },
                 new PurchaseOrder { Id = 2, OrderNumber = "PO-2026-032", SupplierId = 2, ProductId = 5, Quantity = 30, UnitCost = 22.50m, Status = "Approved", OrderDate = new DateTime(2026, 12, 4), ExpectedDate = new DateTime(2026, 12, 22) },
-                new PurchaseOrder { Id = 3, OrderNumber = "PO-2026-033", SupplierId = 3, ProductId = 7, Quantity = 20, UnitCost = 38.00m, Status = "Received", OrderDate = new DateTime(2026, 11, 28), ExpectedDate = new DateTime(2026, 12, 10) },
+                new PurchaseOrder { Id = 3, OrderNumber = "PO-2026-033", SupplierId = 3, ProductId = 7, Quantity = 20, UnitCost = 38.00m, Status = "Received", StockApplied = true, OrderDate = new DateTime(2026, 11, 28), ExpectedDate = new DateTime(2026, 12, 10) },
                 new PurchaseOrder { Id = 4, OrderNumber = "PO-2026-034", SupplierId = 1, ProductId = 9, Quantity = 15, UnitCost = 32.00m, Status = "Pending", OrderDate = new DateTime(2026, 12, 10), ExpectedDate = new DateTime(2026, 12, 28) }
             );
         });
@@ -156,6 +167,7 @@ public class ApplicationDbContext : IdentityDbContext
             entity.HasKey(shipment => shipment.Id);
             entity.Property(shipment => shipment.ShipmentNumber).HasMaxLength(32).IsRequired();
             entity.Property(shipment => shipment.Status).HasMaxLength(24).IsRequired();
+            entity.Property(shipment => shipment.StockApplied).HasColumnName("stock_applied").HasDefaultValue(false);
             entity.Property(shipment => shipment.Destination).HasMaxLength(150).IsRequired();
             entity.Property(shipment => shipment.ShippedAt).HasColumnType("datetime");
             entity.Property(shipment => shipment.ExpectedDelivery).HasColumnType("datetime");
@@ -163,10 +175,10 @@ public class ApplicationDbContext : IdentityDbContext
             entity.HasOne(shipment => shipment.Product).WithMany(product => product.Shipments).HasForeignKey(shipment => shipment.ProductId).OnDelete(DeleteBehavior.Restrict);
 
             entity.HasData(
-                new Shipment { Id = 1, ShipmentNumber = "SHP-2026-074", ProductId = 1, Quantity = 18, Status = "Delivered", Destination = "River Market Demo, Phnom Penh", ShippedAt = new DateTime(2026, 12, 1), ExpectedDelivery = new DateTime(2026, 12, 4) },
-                new Shipment { Id = 2, ShipmentNumber = "SHP-2026-075", ProductId = 10, Quantity = 12, Status = "In transit", Destination = "North Star Retail Demo, Battambang", ShippedAt = new DateTime(2026, 12, 8), ExpectedDelivery = new DateTime(2026, 12, 16) },
+                new Shipment { Id = 1, ShipmentNumber = "SHP-2026-074", ProductId = 1, Quantity = 18, Status = "Delivered", StockApplied = true, Destination = "River Market Demo, Phnom Penh", ShippedAt = new DateTime(2026, 12, 1), ExpectedDelivery = new DateTime(2026, 12, 4) },
+                new Shipment { Id = 2, ShipmentNumber = "SHP-2026-075", ProductId = 10, Quantity = 12, Status = "In transit", StockApplied = true, Destination = "North Star Retail Demo, Battambang", ShippedAt = new DateTime(2026, 12, 8), ExpectedDelivery = new DateTime(2026, 12, 16) },
                 new Shipment { Id = 3, ShipmentNumber = "SHP-2026-076", ProductId = 4, Quantity = 24, Status = "Preparing", Destination = "Sunrise Boutique Demo, Siem Reap", ShippedAt = new DateTime(2026, 12, 12), ExpectedDelivery = new DateTime(2026, 12, 19) },
-                new Shipment { Id = 4, ShipmentNumber = "SHP-2026-077", ProductId = 8, Quantity = 40, Status = "In transit", Destination = "Canvas & Co. Demo, Phnom Penh", ShippedAt = new DateTime(2026, 12, 13), ExpectedDelivery = new DateTime(2026, 12, 18) }
+                new Shipment { Id = 4, ShipmentNumber = "SHP-2026-077", ProductId = 8, Quantity = 40, Status = "In transit", StockApplied = true, Destination = "Canvas & Co. Demo, Phnom Penh", ShippedAt = new DateTime(2026, 12, 13), ExpectedDelivery = new DateTime(2026, 12, 18) }
             );
         });
 
@@ -207,6 +219,25 @@ public class ApplicationDbContext : IdentityDbContext
                 new Warehouse { Id = 4, Name = "Warehouse D", Address = "Battambang", CreatedAt = new DateTime(2026, 1, 1) },
                 new Warehouse { Id = 5, Name = "Warehouse E", Address = "Kampot", CreatedAt = new DateTime(2026, 1, 1) }
             );
+        });
+
+        builder.Entity<StockTransaction>(entity =>
+        {
+            entity.ToTable("stock_transactions");
+            entity.HasKey(transaction => transaction.Id);
+            entity.Property(transaction => transaction.Id).HasColumnName("id");
+            entity.Property(transaction => transaction.ProductId).HasColumnName("product_id");
+            entity.Property(transaction => transaction.TransactionType).HasColumnName("transaction_type").HasColumnType("enum('IN','OUT')").IsRequired();
+            entity.Property(transaction => transaction.Quantity).HasColumnName("quantity");
+            entity.Property(transaction => transaction.Notes).HasColumnName("notes");
+            entity.Property(transaction => transaction.UserId).HasColumnName("user_id");
+            entity.Property(transaction => transaction.TransactionDate).HasColumnName("transaction_date");
+            entity.HasIndex(transaction => transaction.ProductId).HasDatabaseName("fk_transactions_product");
+            entity.HasOne(transaction => transaction.Product)
+                .WithMany(product => product.StockTransactions)
+                .HasForeignKey(transaction => transaction.ProductId)
+                .HasConstraintName("fk_transactions_product")
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

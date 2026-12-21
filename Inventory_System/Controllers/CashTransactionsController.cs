@@ -3,13 +3,18 @@ using Inventory_System.Models;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class CashTransactionsController : CrudControllerBase
 {
-    public CashTransactionsController(ApplicationDbContext context) : base(context)
+    private readonly ILogger<CashTransactionsController> _logger;
+
+    public CashTransactionsController(ApplicationDbContext context, ILogger<CashTransactionsController> logger) : base(context)
     {
+        _logger = logger;
     }
 
     [HttpGet]
@@ -25,7 +30,16 @@ public class CashTransactionsController : CrudControllerBase
         }
 
         Context.CashTransactions.Add(ToEntity(input));
-        await Context.SaveChangesAsync();
+        try
+        {
+            await Context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+        {
+            _logger.LogError(exception, "Could not create cash transaction.");
+            ModelState.AddModelError(string.Empty, "The cash transaction could not be saved. Please try again.");
+            return await FormAsync(input, null);
+        }
         TempData["Notice"] = "Cash transaction added.";
         return RedirectToAction("CashFlow", "Home");
     }
@@ -62,7 +76,16 @@ public class CashTransactionsController : CrudControllerBase
         transaction.Description = input.Description.Trim();
         transaction.Reference = Clean(input.Reference);
         transaction.TransactionDate = input.TransactionDate.Date;
-        await Context.SaveChangesAsync();
+        try
+        {
+            await Context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+        {
+            _logger.LogError(exception, "Could not update cash transaction {TransactionId}.", id);
+            ModelState.AddModelError(string.Empty, "The cash transaction could not be saved. Please try again.");
+            return await FormAsync(input, id);
+        }
         TempData["Notice"] = "Cash transaction updated.";
         return RedirectToAction("CashFlow", "Home");
     }
@@ -78,7 +101,16 @@ public class CashTransactionsController : CrudControllerBase
         }
 
         Context.CashTransactions.Remove(transaction);
-        await Context.SaveChangesAsync();
+        try
+        {
+            await Context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+        {
+            _logger.LogError(exception, "Could not delete cash transaction {TransactionId}.", id);
+            TempData["Error"] = "The cash transaction could not be deleted. Please try again.";
+            return RedirectToAction("CashFlow", "Home");
+        }
         TempData["Notice"] = "Cash transaction deleted.";
         return RedirectToAction("CashFlow", "Home");
     }

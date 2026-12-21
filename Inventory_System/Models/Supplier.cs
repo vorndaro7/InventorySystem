@@ -1,10 +1,13 @@
+﻿using System;
+using System.Collections.Generic;
+
 namespace Inventory_System.Models;
 
-public class Supplier
+public partial class Supplier
 {
     public int Id { get; set; }
 
-    public string Name { get; set; } = string.Empty;
+    public string Name { get; set; } = null!;
 
     public string? ContactEmail { get; set; }
 
@@ -14,5 +17,7 @@ public class Supplier
 
     public DateTime CreatedAt { get; set; }
 
-    public ICollection<PurchaseOrder> PurchaseOrders { get; set; } = new List<PurchaseOrder>();
+    public virtual ICollection<Product> Products { get; set; } = new List<Product>();
+
+    public virtual ICollection<PurchaseOrder> PurchaseOrders { get; set; } = new List<PurchaseOrder>();
 }

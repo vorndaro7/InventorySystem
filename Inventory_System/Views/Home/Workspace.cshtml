@@ -45,7 +45,7 @@
         <section class="panel inventory-panel" aria-label="@Model.TableTitle">
             <div class="panel-heading inventory-heading">
                 <div><h2>@Model.TableTitle</h2><p>@Model.Rows.Count.ToString("N0") records</p></div>
-                @if (Model.ResourceController is not null)
+                @if (Model.ResourceController is not null && User.IsInRole("Admin"))
                 {
                     <a class="button-secondary" href="@Url.Action("Create", Model.ResourceController)">Add new</a>
                 }
@@ -60,7 +60,7 @@
                                 {
                                     <th scope="col">@column</th>
                                 }
-                                @if (Model.ResourceController is not null)
+                                @if (Model.ResourceController is not null && User.IsInRole("Admin"))
                                 {
                                     <th scope="col">Actions</th>
                                 }
@@ -74,12 +74,12 @@
                                     {
                                         <td>@value</td>
                                     }
-                                    @if (Model.ResourceController is not null && row.Id.HasValue)
+                                    @if (Model.ResourceController is not null && row.Id.HasValue && User.IsInRole("Admin"))
                                     {
                                         <td>
                                             <div class="table-actions">
                                                 <a class="row-action" href="@Url.Action("Edit", Model.ResourceController, new { id = row.Id })" aria-label="Edit record">✎</a>
-                                                <form method="post" action="@Url.Action("Delete", Model.ResourceController)" onsubmit="return confirm('Delete this record?');">
+                                                <form method="post" action="@Url.Action("Delete", Model.ResourceController)" data-confirm="Delete this record?">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@row.Id" />
                                                     <button class="row-action delete-action" type="submit" aria-label="Delete record">×</button>

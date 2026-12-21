@@ -19,7 +19,7 @@ public sealed class ProductInput
     [Required, StringLength(100)]
     public string Sku { get; set; } = string.Empty;
 
-    [Range(typeof(decimal), "0", "10000000")]
+    [Range(typeof(decimal), "0", "10000000", ParseLimitsInInvariantCulture = true)]
     public decimal Price { get; set; }
 
     [Range(0, int.MaxValue)]
@@ -30,11 +30,22 @@ public sealed class ProductInput
 
     public int? CategoryId { get; set; }
 
+    public int? SupplierId { get; set; }
+
     [Required, StringLength(100)]
     public string Location { get; set; } = string.Empty;
 
     [Required, RegularExpression("^(headphones|dress|bag|speaker|shirt|food)$")]
     public string Icon { get; set; } = "shirt";
+}
+
+public sealed class CategoryInput
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(255)]
+    public string? Description { get; set; }
 }
 
 public sealed class SupplierInput
@@ -81,7 +92,7 @@ public sealed class PurchaseOrderInput : IValidatableObject
     [Range(1, int.MaxValue)]
     public int Quantity { get; set; }
 
-    [Range(typeof(decimal), "0.01", "10000000")]
+    [Range(typeof(decimal), "0.01", "10000000", ParseLimitsInInvariantCulture = true)]
     public decimal UnitCost { get; set; }
 
     [Required, RegularExpression("^(Pending|Approved|In transit|Received)$")]
@@ -139,7 +150,7 @@ public sealed class CashTransactionInput
     [Required, RegularExpression("^(Income|Expense)$")]
     public string Type { get; set; } = "Income";
 
-    [Range(typeof(decimal), "0.01", "100000000")]
+    [Range(typeof(decimal), "0.01", "99999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal Amount { get; set; }
 
     [Required, StringLength(200)]

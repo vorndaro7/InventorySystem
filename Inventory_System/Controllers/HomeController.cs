@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Inventory_System.Models;
 using InventorySystem.Data;
+using Inventory_System.Services;
 
 namespace Inventory_System.Controllers;
 
@@ -10,11 +12,13 @@ public class HomeController : Controller
 {
     private readonly ILogger<HomeController> _logger;
     private readonly ApplicationDbContext _context;
+    private readonly HeaderUserFactory _headerUserFactory;
 
-    public HomeController(ILogger<HomeController> logger, ApplicationDbContext context)
+    public HomeController(ILogger<HomeController> logger, ApplicationDbContext context, HeaderUserFactory headerUserFactory)
     {
         _logger = logger;
         _context = context;
+        _headerUserFactory = headerUserFactory;
     }
 
     public async Task<IActionResult> Index()
@@ -32,7 +36,7 @@ public class HomeController : Controller
         var outOfStockProducts = products.Count(product => product.Units == 0);
         var inStockPercent = totalProducts == 0 ? 0 : (int)Math.Round(inStockProducts * 100d / totalProducts);
         var lowStockPercent = totalProducts == 0 ? 0 : (int)Math.Round(lowStockProducts * 100d / totalProducts);
-        var outOfStockPercent = totalProducts == 0 ? 0 : 100 - inStockPercent - lowStockPercent;
+        var outOfStockPercent = totalProducts == 0 ? 0 : (int)Math.Round(outOfStockProducts * 100d / totalProducts);
 
         ViewData["ActiveNav"] = "Dashboard";
         ViewData["ProductCount"] = products.Count;
@@ -57,6 +61,8 @@ public class HomeController : Controller
             InStockPercent = inStockPercent,
             LowStockPercent = lowStockPercent,
             OutOfStockPercent = outOfStockPercent
+            ,LowStockAlerts = products.Where(product => product.Units <= product.LowStockThreshold).OrderBy(product => product.Units).Take(5).ToList()
+            ,HeaderUser = await _headerUserFactory.CreateAsync(User) ?? new HeaderUserViewModel()
         });
     }
 
@@ -128,6 +134,12 @@ public class HomeController : Controller
         }, "Suppliers");
     }
 
+    public async Task<IActionResult> Categories()
+    {
+        var categories = await _context.Categories.AsNoTracking().OrderBy(category => category.Name).ToListAsync();
+        return await RenderWorkspaceAsync(new WorkspacePageViewModel { Title = "Categories", Description = "Product categories stored in the database.", Columns = ["Category", "Description", "Created"], ResourceController = "Categories", Rows = categories.Select(category => new WorkspaceRow(category.Id, [category.Name, category.Description ?? "—", category.CreatedAt.ToString("d")])).ToList(), EmptyMessage = "No categories have been added yet." }, "Categories");
+    }
+
     public async Task<IActionResult> PurchaseOrders()
     {
         var orders = await _context.PurchaseOrders
@@ -185,7 +197,7 @@ public class HomeController : Controller
                 shipment.Product.Name,
                 shipment.Quantity.ToString("N0"),
                 shipment.Destination,
-                shipment.Status,
+                shipment.Status + (shipment.Status != "Delivered" && shipment.ExpectedDelivery.Date < DateTime.Today ? " (Overdue)" : string.Empty),
                 shipment.ShippedAt.ToString("d"),
                 shipment.ExpectedDelivery.ToString("d")
             })).ToList(),
@@ -308,6 +320,7 @@ public class HomeController : Controller
         return View("Workspace", model);
     }
 
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

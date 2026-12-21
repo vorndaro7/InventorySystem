@@ -7,6 +7,9 @@
     const seeAll = document.querySelector("#see-all");
     const sidebar = document.querySelector("#app-sidebar");
     const menuButton = document.querySelector("#mobile-menu");
+    const accountToggle = document.querySelector(".header-account-toggle");
+    const accountDropdown = document.querySelector(".header-account-dropdown");
+    const searchHint = document.querySelector(".search-box kbd");
     const toast = document.querySelector("#toast-message");
     let toastTimer;
 
@@ -36,6 +39,24 @@
         const isOpen = sidebar.classList.toggle("open");
         menuButton.setAttribute("aria-expanded", String(isOpen));
     });
+
+    accountToggle?.addEventListener("click", () => {
+        const expanded = accountToggle.getAttribute("aria-expanded") === "true";
+        accountToggle.setAttribute("aria-expanded", String(!expanded));
+        if (accountDropdown) accountDropdown.hidden = expanded;
+    });
+
+    document.addEventListener("click", (event) => {
+        if (accountDropdown && accountToggle && !event.target.closest(".header-account-menu")) {
+            accountDropdown.hidden = true;
+            accountToggle.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    if (searchHint) {
+        const platform = navigator.userAgentData?.platform || navigator.platform || "";
+        searchHint.textContent = /Mac|iPhone|iPad|iPod/.test(platform) ? "⌘ K" : "Ctrl K";
+    }
 
     if (search && filter && count && emptyState && seeAll) {
         let showAll = false;
@@ -70,20 +91,12 @@
         updateInventory();
     }
 
-    document.querySelectorAll("[data-coming-soon]").forEach((link) => {
-        link.addEventListener("click", (event) => {
-            event.preventDefault();
-            showToast(`${link.dataset.comingSoon} workspace is coming soon.`);
-            sidebar?.classList.remove("open");
-            menuButton?.setAttribute("aria-expanded", "false");
+    document.querySelectorAll("[data-confirm]").forEach((form) => {
+        form.addEventListener("submit", (event) => {
+            if (!window.confirm(form.dataset.confirm)) {
+                event.preventDefault();
+            }
         });
     });
 
-    document.querySelectorAll(".row-action").forEach((button) => {
-        button.addEventListener("click", () => showToast("Product actions will be available when inventory management is connected."));
-    });
-
-    document.querySelector(".notification-button")?.addEventListener("click", () => {
-        showToast("You’re all caught up on notifications.");
-    });
 })();

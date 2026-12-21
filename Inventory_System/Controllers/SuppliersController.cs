@@ -2,13 +2,18 @@ using Inventory_System.Models;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class SuppliersController : CrudControllerBase
 {
-    public SuppliersController(ApplicationDbContext context) : base(context)
+    private readonly ILogger<SuppliersController> _logger;
+
+    public SuppliersController(ApplicationDbContext context, ILogger<SuppliersController> logger) : base(context)
     {
+        _logger = logger;
     }
 
     [HttpGet]
@@ -31,7 +36,8 @@ public class SuppliersController : CrudControllerBase
             Address = Clean(input.Address),
             CreatedAt = DateTime.Now
         });
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create supplier {SupplierName}.", input.Name); ModelState.AddModelError(string.Empty, "Could not save. This name or code may already exist."); return await FormAsync(input, null); }
         TempData["Notice"] = "Supplier added.";
         return RedirectToAction("Suppliers", "Home");
     }
@@ -73,7 +79,8 @@ public class SuppliersController : CrudControllerBase
         supplier.ContactEmail = Clean(input.ContactEmail);
         supplier.Phone = Clean(input.Phone);
         supplier.Address = Clean(input.Address);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update supplier {SupplierId}.", id); ModelState.AddModelError(string.Empty, "Could not save. This name or code may already exist."); return await FormAsync(input, id); }
         TempData["Notice"] = "Supplier updated.";
         return RedirectToAction("Suppliers", "Home");
     }
@@ -88,6 +95,13 @@ public class SuppliersController : CrudControllerBase
             return NotFound();
         }
 
+        var productCount = await Context.Products.CountAsync(product => product.SupplierId == id);
+        if (productCount > 0)
+        {
+            TempData["Notice"] = $"This supplier is used by {productCount} product(s) and cannot be deleted.";
+            return RedirectToAction("Suppliers", "Home");
+        }
+
         if (await Context.PurchaseOrders.AnyAsync(order => order.SupplierId == id))
         {
             TempData["Notice"] = "This supplier has purchase orders and cannot be deleted.";
@@ -95,7 +109,8 @@ public class SuppliersController : CrudControllerBase
         }
 
         Context.Suppliers.Remove(supplier);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete supplier {SupplierId}.", id); TempData["Notice"] = "Could not delete this supplier because it is still in use."; return RedirectToAction("Suppliers", "Home"); }
         TempData["Notice"] = "Supplier deleted.";
         return RedirectToAction("Suppliers", "Home");
     }

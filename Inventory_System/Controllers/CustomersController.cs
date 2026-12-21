@@ -2,13 +2,18 @@ using Inventory_System.Models;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class CustomersController : CrudControllerBase
 {
-    public CustomersController(ApplicationDbContext context) : base(context)
+    private readonly ILogger<CustomersController> _logger;
+
+    public CustomersController(ApplicationDbContext context, ILogger<CustomersController> logger) : base(context)
     {
+        _logger = logger;
     }
 
     [HttpGet]
@@ -33,7 +38,8 @@ public class CustomersController : CrudControllerBase
             Address = Clean(input.Address),
             CreatedAt = DateTime.Now
         });
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create customer {CustomerEmail}.", input.Email); ModelState.AddModelError(string.Empty, "Could not save. This email may already exist."); return await FormAsync(input, null); }
         TempData["Notice"] = "Customer added.";
         return RedirectToAction("Customers", "Home");
     }
@@ -77,7 +83,8 @@ public class CustomersController : CrudControllerBase
         customer.Email = input.Email;
         customer.Phone = Clean(input.Phone);
         customer.Address = Clean(input.Address);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update customer {CustomerId}.", id); ModelState.AddModelError(string.Empty, "Could not save. This email may already exist."); return await FormAsync(input, id); }
         TempData["Notice"] = "Customer updated.";
         return RedirectToAction("Customers", "Home");
     }
@@ -93,7 +100,8 @@ public class CustomersController : CrudControllerBase
         }
 
         Context.Customers.Remove(customer);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete customer {CustomerId}.", id); TempData["Notice"] = "Could not delete this customer because it is still in use."; return RedirectToAction("Customers", "Home"); }
         TempData["Notice"] = "Customer deleted.";
         return RedirectToAction("Customers", "Home");
     }

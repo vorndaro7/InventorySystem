@@ -1,0 +1,18 @@
+@model Inventory_System.Models.HeaderUserViewModel
+@if (Model is not null)
+{
+    <div class="header-account-menu sidebar-account-menu">
+        <button class="topbar-user header-account-toggle" type="button" aria-label="Account menu" aria-expanded="false">
+            <div class="avatar">@Model.Initials</div>
+            <div class="user-copy"><strong>@Model.DisplayName</strong><span>@Model.RoleName</span></div>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+        </button>
+        <div class="header-account-dropdown sidebar-account-dropdown">
+            <span class="account-dropdown-email">@Model.Email</span>
+            <form method="post" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+                @Html.AntiForgeryToken()
+                <button class="button-secondary" type="submit">Log out</button>
+            </form>
+        </div>
+    </div>
+}

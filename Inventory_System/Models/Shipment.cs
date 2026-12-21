@@ -1,22 +1,27 @@
+﻿using System;
+using System.Collections.Generic;
+
 namespace Inventory_System.Models;
 
-public class Shipment
+public partial class Shipment
 {
     public int Id { get; set; }
 
-    public string ShipmentNumber { get; set; } = string.Empty;
+    public string ShipmentNumber { get; set; } = null!;
 
     public int ProductId { get; set; }
 
-    public Product Product { get; set; } = null!;
-
     public int Quantity { get; set; }
 
-    public string Status { get; set; } = string.Empty;
+    public string Status { get; set; } = null!;
 
-    public string Destination { get; set; } = string.Empty;
+    public bool StockApplied { get; set; }
+
+    public string Destination { get; set; } = null!;
 
     public DateTime ShippedAt { get; set; }
 
     public DateTime ExpectedDelivery { get; set; }
+
+    public virtual Product Product { get; set; } = null!;
 }

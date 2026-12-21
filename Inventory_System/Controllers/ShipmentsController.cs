@@ -1,15 +1,24 @@
 using System.Globalization;
+using System.Security.Claims;
 using Inventory_System.Models;
+using Inventory_System.Services;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class ShipmentsController : CrudControllerBase
 {
-    public ShipmentsController(ApplicationDbContext context) : base(context)
+    private readonly IStockService _stockService;
+    private readonly ILogger<ShipmentsController> _logger;
+
+    public ShipmentsController(ApplicationDbContext context, IStockService stockService, ILogger<ShipmentsController> logger) : base(context)
     {
+        _stockService = stockService;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -25,8 +34,20 @@ public class ShipmentsController : CrudControllerBase
             return await FormAsync(input, null);
         }
 
-        Context.Shipments.Add(ToEntity(input));
-        await Context.SaveChangesAsync();
+        var shipment = ToEntity(input);
+        Context.Shipments.Add(shipment);
+        if (shipment.Status != "Preparing")
+        {
+            shipment.StockApplied = true;
+            try { await _stockService.ApplyAsync(shipment.ProductId, shipment.Quantity, $"Shipment {shipment.ShipmentNumber}", User.FindFirstValue(ClaimTypes.NameIdentifier), new StockOut()); }
+            catch (InvalidOperationException) { ModelState.AddModelError(string.Empty, "There is not enough stock for this shipment."); return await FormAsync(input, null); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create shipment {ShipmentNumber} with its stock movement.", shipment.ShipmentNumber); ModelState.AddModelError(string.Empty, "Could not save the shipment and its stock movement."); return await FormAsync(input, null); }
+        }
+        else
+        {
+            try { await Context.SaveChangesAsync(); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create shipment {ShipmentNumber}.", shipment.ShipmentNumber); ModelState.AddModelError(string.Empty, "Could not save. This shipment number may already exist."); return await FormAsync(input, null); }
+        }
         TempData["Notice"] = "Shipment added.";
         return RedirectToAction("Shipments", "Home");
     }
@@ -38,6 +59,12 @@ public class ShipmentsController : CrudControllerBase
         if (shipment is null)
         {
             return NotFound();
+        }
+
+        if (shipment.StockApplied)
+        {
+            TempData["Notice"] = "This shipment cannot be changed. Correct stock with a stock adjustment.";
+            return RedirectToAction("Shipments", "Home");
         }
 
         return await FormAsync(ToInput(shipment), id);
@@ -53,12 +80,19 @@ public class ShipmentsController : CrudControllerBase
             return NotFound();
         }
 
+        if (shipment.StockApplied)
+        {
+            TempData["Notice"] = "This shipment cannot be changed. Correct stock with a stock adjustment.";
+            return RedirectToAction("Shipments", "Home");
+        }
+
         await ValidateInputAsync(input, id);
         if (!ModelState.IsValid)
         {
             return await FormAsync(input, id);
         }
 
+        var wasStockApplied = shipment.StockApplied;
         shipment.ShipmentNumber = input.ShipmentNumber.Trim();
         shipment.ProductId = input.ProductId;
         shipment.Quantity = input.Quantity;
@@ -66,7 +100,18 @@ public class ShipmentsController : CrudControllerBase
         shipment.Destination = input.Destination.Trim();
         shipment.ShippedAt = input.ShippedAt.Date;
         shipment.ExpectedDelivery = input.ExpectedDelivery.Date;
-        await Context.SaveChangesAsync();
+        if (shipment.Status != "Preparing" && !wasStockApplied)
+        {
+            shipment.StockApplied = true;
+            try { await _stockService.ApplyAsync(shipment.ProductId, shipment.Quantity, $"Shipment {shipment.ShipmentNumber}", User.FindFirstValue(ClaimTypes.NameIdentifier), new StockOut()); }
+            catch (InvalidOperationException) { ModelState.AddModelError(string.Empty, "There is not enough stock for this shipment."); return await FormAsync(input, id); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update shipment {ShipmentId} with its stock movement.", id); ModelState.AddModelError(string.Empty, "Could not save the shipment and its stock movement."); return await FormAsync(input, id); }
+        }
+        else
+        {
+            try { await Context.SaveChangesAsync(); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update shipment {ShipmentId}.", id); ModelState.AddModelError(string.Empty, "Could not save. This shipment number may already exist."); return await FormAsync(input, id); }
+        }
         TempData["Notice"] = "Shipment updated.";
         return RedirectToAction("Shipments", "Home");
     }
@@ -81,8 +126,15 @@ public class ShipmentsController : CrudControllerBase
             return NotFound();
         }
 
+        if (shipment.StockApplied || shipment.Status != "Preparing")
+        {
+            TempData["Notice"] = "This shipment cannot be deleted. Correct stock with a stock adjustment.";
+            return RedirectToAction("Shipments", "Home");
+        }
+
         Context.Shipments.Remove(shipment);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete shipment {ShipmentId}.", id); TempData["Notice"] = "Could not delete this shipment."; return RedirectToAction("Shipments", "Home"); }
         TempData["Notice"] = "Shipment deleted.";
         return RedirectToAction("Shipments", "Home");
     }

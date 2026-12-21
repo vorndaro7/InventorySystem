@@ -304,6 +304,10 @@ namespace Inventory_System.Migrations
                         .HasColumnType("varchar(100)")
                         .HasColumnName("sku");
 
+                    b.Property<int?>("SupplierId")
+                        .HasColumnType("int")
+                        .HasColumnName("supplier_id");
+
                     b.Property<int>("Units")
                         .HasColumnType("int")
                         .HasColumnName("stock_quantity");
@@ -320,6 +324,9 @@ namespace Inventory_System.Migrations
                     b.HasIndex("Sku")
                         .IsUnique()
                         .HasDatabaseName("sku");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("fk_products_supplier");
 
                     b.ToTable("products", (string)null);
 
@@ -483,6 +490,10 @@ namespace Inventory_System.Migrations
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("datetime");
 
+                    b.Property<bool>("StockApplied")
+                        .HasDefaultValue(false)
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("OrderNumber")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -526,6 +537,7 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-031",
                             ProductId = 6,
                             Quantity = 10,
+                            StockApplied = false,
                             Status = "In transit",
                             SupplierId = 1,
                             UnitCost = 150.00m
@@ -538,6 +550,7 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-032",
                             ProductId = 5,
                             Quantity = 30,
+                            StockApplied = false,
                             Status = "Approved",
                             SupplierId = 2,
                             UnitCost = 22.50m
@@ -550,6 +563,7 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-033",
                             ProductId = 7,
                             Quantity = 20,
+                            StockApplied = true,
                             Status = "Received",
                             SupplierId = 3,
                             UnitCost = 38.00m
@@ -562,6 +576,7 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-034",
                             ProductId = 9,
                             Quantity = 15,
+                            StockApplied = false,
                             Status = "Pending",
                             SupplierId = 1,
                             UnitCost = 32.00m
@@ -598,6 +613,10 @@ namespace Inventory_System.Migrations
                     b.Property<DateTime>("ShippedAt")
                         .HasColumnType("datetime");
 
+                    b.Property<bool>("StockApplied")
+                        .HasDefaultValue(false)
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -620,6 +639,7 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 1,
                             Quantity = 18,
+                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-074",
                             ShippedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Delivered"
@@ -631,6 +651,7 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 10,
                             Quantity = 12,
+                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-075",
                             ShippedAt = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "In transit"
@@ -642,6 +663,7 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 4,
                             Quantity = 24,
+                            StockApplied = false,
                             ShipmentNumber = "SHP-2026-076",
                             ShippedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Preparing"
@@ -653,10 +675,53 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 8,
                             Quantity = 40,
+                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-077",
                             ShippedAt = new DateTime(2026, 12, 13, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "In transit"
                         });
+                });
+
+            modelBuilder.Entity("Inventory_System.Models.StockTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("longtext")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("transaction_date");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasColumnType("enum('IN','OUT')")
+                        .HasColumnName("transaction_type");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("longtext")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("fk_transactions_product");
+
+                    b.ToTable("stock_transactions", (string)null);
                 });
 
             modelBuilder.Entity("Inventory_System.Models.Supplier", b =>
@@ -1009,7 +1074,15 @@ namespace Inventory_System.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_products_category");
 
+                    b.HasOne("Inventory_System.Models.Supplier", "Supplier")
+                        .WithMany("Products")
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_products_supplier");
+
                     b.Navigation("Category");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("Inventory_System.Models.PurchaseOrder", b =>
@@ -1038,6 +1111,18 @@ namespace Inventory_System.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Inventory_System.Models.StockTransaction", b =>
+                {
+                    b.HasOne("Inventory_System.Models.Product", "Product")
+                        .WithMany("StockTransactions")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_transactions_product");
 
                     b.Navigation("Product");
                 });
@@ -1103,10 +1188,14 @@ namespace Inventory_System.Migrations
                     b.Navigation("PurchaseOrders");
 
                     b.Navigation("Shipments");
+
+                    b.Navigation("StockTransactions");
                 });
 
             modelBuilder.Entity("Inventory_System.Models.Supplier", b =>
                 {
+                    b.Navigation("Products");
+
                     b.Navigation("PurchaseOrders");
                 });
 #pragma warning restore 612, 618

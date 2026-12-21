@@ -2,13 +2,18 @@ using Inventory_System.Models;
 using InventorySystem.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory_System.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class WarehousesController : CrudControllerBase
 {
-    public WarehousesController(ApplicationDbContext context) : base(context)
+    private readonly ILogger<WarehousesController> _logger;
+
+    public WarehousesController(ApplicationDbContext context, ILogger<WarehousesController> logger) : base(context)
     {
+        _logger = logger;
     }
 
     [HttpGet]
@@ -21,7 +26,7 @@ public class WarehousesController : CrudControllerBase
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(WarehouseInput input)
     {
-        input.Name = input.Name.Trim();
+        input.Name = input.Name?.Trim() ?? string.Empty;
         if (await Context.Warehouses.AnyAsync(warehouse => warehouse.Name == input.Name))
         {
             ModelState.AddModelError(nameof(input.Name), "A warehouse with this name already exists.");
@@ -38,7 +43,8 @@ public class WarehousesController : CrudControllerBase
             Address = Clean(input.Address),
             CreatedAt = DateTime.Now
         });
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not create warehouse {WarehouseName}.", input.Name); ModelState.AddModelError(string.Empty, "Could not save. This name may already exist."); return await FormAsync(input, null); }
         TempData["Notice"] = "Warehouse added.";
         return RedirectToAction("Warehouses", "Home");
     }
@@ -65,7 +71,7 @@ public class WarehousesController : CrudControllerBase
             return NotFound();
         }
 
-        input.Name = input.Name.Trim();
+        input.Name = input.Name?.Trim() ?? string.Empty;
         if (await Context.Warehouses.AnyAsync(item => item.Id != id && item.Name == input.Name))
         {
             ModelState.AddModelError(nameof(input.Name), "A warehouse with this name already exists.");
@@ -85,7 +91,8 @@ public class WarehousesController : CrudControllerBase
             product.Location = warehouse.Name;
         }
 
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not update warehouse {WarehouseId}.", id); ModelState.AddModelError(string.Empty, "Could not save. This name may already exist."); return await FormAsync(input, id); }
         TempData["Notice"] = "Warehouse updated.";
         return RedirectToAction("Warehouses", "Home");
     }
@@ -107,7 +114,8 @@ public class WarehousesController : CrudControllerBase
         }
 
         Context.Warehouses.Remove(warehouse);
-        await Context.SaveChangesAsync();
+        try { await Context.SaveChangesAsync(); }
+        catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete warehouse {WarehouseId}.", id); TempData["Notice"] = "Could not delete this warehouse because it is still in use."; return RedirectToAction("Warehouses", "Home"); }
         TempData["Notice"] = "Warehouse deleted.";
         return RedirectToAction("Warehouses", "Home");
     }

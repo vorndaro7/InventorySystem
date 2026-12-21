@@ -1,5 +1,6 @@
 @model Inventory_System.Models.DashboardViewModel
 
+
 @{
     ViewData["Title"] = "Dashboard";
 }
@@ -12,7 +13,7 @@
             </button>
             <div>
                 <p class="eyebrow">OVERVIEW</p>
-                <h1>Good morning, <span>Daro</span> <span class="wave">✦</span></h1>
+                <h1>@Model.HeaderUser.GreetingWord, <span>@Model.HeaderUser.DisplayName</span> <span class="wave">✦</span></h1>
                 <p class="page-subtitle">Here’s what’s happening with your inventory today.</p>
             </div>
         </div>
@@ -22,15 +23,10 @@
                 <input id="product-search" type="search" placeholder="Search products / SKU..." autocomplete="off" />
                 <kbd>⌘ K</kbd>
             </label>
-            <button class="icon-button notification-button" type="button" aria-label="Notifications">
+            <a class="icon-button notification-button" href="#low-stock-alerts" aria-label="Low-stock alerts" title="@(Model.LowStockProducts == 0 ? "No alerts" : $"{Model.LowStockProducts} low-stock alerts")">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
-                <span class="notification-dot"></span>
-            </button>
-            <div class="topbar-user" aria-label="Signed-in user">
-                <div class="avatar">VD</div>
-                <div class="user-copy"><strong>Vorn Daro</strong><span>Administrator</span></div>
-                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-            </div>
+                @if (Model.HeaderUser.AlertCount > 0) { <span class="notification-dot"></span> }
+            </a>
         </div>
     </header>
 
@@ -61,6 +57,7 @@
                 <div class="stat-bottom"><strong>@Model.OutOfStockProducts.ToString("N0")</strong></div>
                 <span class="stat-note">Products with zero units</span>
             </article>
+            <article class="panel alerts-panel" id="low-stock-alerts"><div class="panel-heading"><div><h2>Low-stock alerts</h2><p>Products needing attention</p></div></div>@if (Model.LowStockAlerts.Count == 0) { <p class="workspace-note">No products are below their stock threshold.</p> } else { <ul>@foreach (var product in Model.LowStockAlerts) { <li>@product.Name — @product.Units units (threshold @product.LowStockThreshold)</li> }</ul> }</article>
         </section>
 
         <section class="insights-grid" aria-label="Inventory insights">
@@ -107,7 +104,10 @@
                         <select id="status-filter" aria-label="Filter products by stock status"><option value="all">Filter</option><option value="In stock">In stock</option><option value="Low stock">Low stock</option><option value="Out of stock">Out of stock</option></select>
                         <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
                     </label>
-                    <a class="button-secondary" asp-controller="Products" asp-action="Create">Add product</a>
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a class="button-secondary" asp-controller="Products" asp-action="Create">Add product</a>
+                    }
                     <button class="button-secondary" id="see-all" type="button">See all <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
                 </div>
             </div>
@@ -123,10 +123,13 @@
                             <td class="muted-cell">@product.Sku</td><td>@categoryName</td><td>@product.Location</td><td class="units-cell">@product.Units.ToString("N0")</td><td><span class="status-badge @product.Tone"><i></i>@product.Status</span></td>
                             <td>
                                 <div class="table-actions">
+                                    @if (User.IsInRole("Admin"))
+                                    {
                                     <a class="row-action" asp-controller="Products" asp-action="Edit" asp-route-id="@product.Id" aria-label="Edit @product.Name">✎</a>
-                                    <form method="post" asp-controller="Products" asp-action="Delete" asp-route-id="@product.Id" onsubmit="return confirm('Delete @product.Name?');">
+                                    <form method="post" asp-controller="Products" asp-action="Delete" asp-route-id="@product.Id" data-confirm="Delete @product.Name?">
                                         <button class="row-action delete-action" type="submit" aria-label="Delete @product.Name">×</button>
                                     </form>
+                                    }
                                 </div>
                             </td>
                         </tr>
