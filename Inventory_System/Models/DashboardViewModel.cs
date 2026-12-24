@@ -19,6 +19,9 @@ public sealed class DashboardViewModel
     public int OutOfStockPercent { get; init; }
 
     public List<Product> LowStockAlerts { get; init; } = [];
+
+    public int MoreLowStockAlerts { get; init; }
+
     public HeaderUserViewModel HeaderUser { get; init; } = new();
 
     public string InStockDonutLabel => $"{InStockPercent}% in stock";

@@ -49,7 +49,8 @@ public abstract class CrudControllerBase : Controller
         bool required = false,
         string type = "text",
         string? step = null,
-        string? minimum = null)
+        string? minimum = null,
+        bool readOnly = false)
     {
         return new CrudField
         {
@@ -59,7 +60,8 @@ public abstract class CrudControllerBase : Controller
             Required = required,
             Type = type,
             Step = step,
-            Minimum = minimum
+            Minimum = minimum,
+            ReadOnly = readOnly
         };
     }
 
@@ -68,7 +70,8 @@ public abstract class CrudControllerBase : Controller
         string label,
         string? value,
         List<CrudOption> options,
-        bool required = false)
+        bool required = false,
+        bool readOnly = false)
     {
         return new CrudField
         {
@@ -76,6 +79,7 @@ public abstract class CrudControllerBase : Controller
             Label = label,
             Value = value,
             Required = required,
+            ReadOnly = readOnly,
             Options = options
         };
     }

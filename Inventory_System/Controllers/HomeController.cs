@@ -21,6 +21,7 @@ public class HomeController : Controller
         _headerUserFactory = headerUserFactory;
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Index()
     {
         var products = await _context.Products
@@ -28,11 +29,16 @@ public class HomeController : Controller
             .Include(product => product.Category)
             .OrderBy(product => product.Id)
             .ToListAsync();
-        var cashTransactions = await _context.CashTransactions.AsNoTracking().ToListAsync();
+        var cashTotals = await _context.CashTransactions
+            .AsNoTracking()
+            .GroupBy(transaction => transaction.Type)
+            .Select(group => new { Type = group.Key, Total = group.Sum(transaction => transaction.Amount) })
+            .ToDictionaryAsync(group => group.Type, group => group.Total);
 
         var totalProducts = products.Count;
         var inStockProducts = products.Count(product => product.Units > product.LowStockThreshold);
-        var lowStockProducts = products.Count(product => product.Units > 0 && product.Units <= product.LowStockThreshold);
+        var lowStockRule = Product.LowStockAlertRule.Compile();
+        var lowStockProducts = products.Count(product => product.Units > 0 && lowStockRule(product));
         var outOfStockProducts = products.Count(product => product.Units == 0);
         var inStockPercent = totalProducts == 0 ? 0 : (int)Math.Round(inStockProducts * 100d / totalProducts);
         var lowStockPercent = totalProducts == 0 ? 0 : (int)Math.Round(lowStockProducts * 100d / totalProducts);
@@ -40,17 +46,13 @@ public class HomeController : Controller
 
         ViewData["ActiveNav"] = "Dashboard";
         ViewData["ProductCount"] = products.Count;
-        ViewData["CashIncome"] = cashTransactions
-            .Where(transaction => transaction.Type == "Income")
-            .Sum(transaction => transaction.Amount)
-            .ToString("C");
-        ViewData["CashExpenses"] = cashTransactions
-            .Where(transaction => transaction.Type == "Expense")
-            .Sum(transaction => transaction.Amount)
-            .ToString("C");
-        ViewData["CashNet"] = cashTransactions
-            .Sum(transaction => transaction.Type == "Income" ? transaction.Amount : -transaction.Amount)
-            .ToString("C");
+        var cashIncome = cashTotals.GetValueOrDefault("Income");
+        var cashExpenses = cashTotals.GetValueOrDefault("Expense");
+        ViewData["CashIncome"] = cashIncome.ToString("C");
+        ViewData["CashExpenses"] = cashExpenses.ToString("C");
+        ViewData["CashNet"] = cashTotals.Sum(transaction => transaction.Key == "Income" ? transaction.Value : -transaction.Value).ToString("C");
+        var lowStockAlerts = products.Where(lowStockRule).OrderBy(product => product.Units).ThenBy(product => product.Name).Take(5).ToList();
+        var headerUser = await _headerUserFactory.CreateAsync(User) ?? new HeaderUserViewModel();
         return View(new DashboardViewModel
         {
             Products = products,
@@ -60,12 +62,14 @@ public class HomeController : Controller
             OutOfStockProducts = outOfStockProducts,
             InStockPercent = inStockPercent,
             LowStockPercent = lowStockPercent,
-            OutOfStockPercent = outOfStockPercent
-            ,LowStockAlerts = products.Where(product => product.Units <= product.LowStockThreshold).OrderBy(product => product.Units).Take(5).ToList()
-            ,HeaderUser = await _headerUserFactory.CreateAsync(User) ?? new HeaderUserViewModel()
+            OutOfStockPercent = outOfStockPercent,
+            LowStockAlerts = lowStockAlerts,
+            MoreLowStockAlerts = Math.Max(0, headerUser.AlertCount - lowStockAlerts.Count),
+            HeaderUser = headerUser
         });
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Warehouses()
     {
         var products = await _context.Products.AsNoTracking().ToListAsync();
@@ -106,6 +110,7 @@ public class HomeController : Controller
         }, "Warehouses");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Suppliers()
     {
         var suppliers = await _context.Suppliers
@@ -134,12 +139,14 @@ public class HomeController : Controller
         }, "Suppliers");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Categories()
     {
         var categories = await _context.Categories.AsNoTracking().OrderBy(category => category.Name).ToListAsync();
         return await RenderWorkspaceAsync(new WorkspacePageViewModel { Title = "Categories", Description = "Product categories stored in the database.", Columns = ["Category", "Description", "Created"], ResourceController = "Categories", Rows = categories.Select(category => new WorkspaceRow(category.Id, [category.Name, category.Description ?? "—", category.CreatedAt.ToString("d")])).ToList(), EmptyMessage = "No categories have been added yet." }, "Categories");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> PurchaseOrders()
     {
         var orders = await _context.PurchaseOrders
@@ -176,6 +183,7 @@ public class HomeController : Controller
         }, "PurchaseOrders");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Shipments()
     {
         var shipments = await _context.Shipments
@@ -211,6 +219,7 @@ public class HomeController : Controller
         }, "Shipments");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Reports()
     {
         var products = await _context.Products
@@ -245,6 +254,7 @@ public class HomeController : Controller
         }, "Reports");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> CashFlow()
     {
         var transactions = await _context.CashTransactions
@@ -278,6 +288,7 @@ public class HomeController : Controller
         }, "CashFlow");
     }
 
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<IActionResult> Customers()
     {
         var customers = await _context.Customers

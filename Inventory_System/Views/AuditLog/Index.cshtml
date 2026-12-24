@@ -1,0 +1,108 @@
+@model Inventory_System.Models.AuditLogViewModel
+
+<section class="dashboard">
+    <header class="topbar">
+        <div class="page-heading">
+            <button class="icon-button mobile-menu-button" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <div>
+                <p class="eyebrow">ADMINISTRATION</p>
+                <h1>Audit log</h1>
+                <p class="page-subtitle">Who changed important records and when.</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-content stock-history-content">
+        <section class="panel inventory-panel stock-history-panel">
+            <div class="panel-heading stock-history-toolbar">
+                <div>
+                    <h2>Recorded changes</h2>
+                    <p>Newest entries first</p>
+                </div>
+                <form method="get" class="stock-history-filters">
+                    <select name="entity" aria-label="Entity">
+                        <option value="">All entities</option>
+                        @foreach (var name in Model.Entities)
+                        {
+                            <option value="@name" selected="@(Model.Entity == name)">@name</option>
+                        }
+                    </select>
+                    <select name="action" aria-label="Action">
+                        <option value="">All actions</option>
+                        <option value="Created" selected="@(Model.Action == "Created")">Created</option>
+                        <option value="Updated" selected="@(Model.Action == "Updated")">Updated</option>
+                        <option value="Deleted" selected="@(Model.Action == "Deleted")">Deleted</option>
+                    </select>
+                    <input name="user" type="search" value="@Model.User" placeholder="User email" aria-label="User email" />
+                    <input name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" aria-label="From date" />
+                    <input name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" aria-label="To date" />
+                    <button class="button-secondary" type="submit">Filter</button>
+                    <a class="button-secondary" asp-action="Index">Reset</a>
+                </form>
+            </div>
+
+            @if (Model.Rows.Count == 0)
+            {
+                <div class="empty-state">
+                    <span>—</span>
+                    <strong>No audit entries</strong>
+                    <p>No changes match the current filters.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="inventory-table stock-history-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Record</th>
+                                <th>Changes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    <td>@row.Log.CreatedAt.ToString("dd MMM yyyy, HH:mm")</td>
+                                    <td>@(row.Log.UserName ?? "System")</td>
+                                    <td><span class="status-badge @row.ActionTone"><i></i>@row.Log.Action</span></td>
+                                    <td>@($"{row.Log.EntityName}: {row.Log.EntityLabel}")</td>
+                                    <td>
+                                        <div title="@row.FullChangesText">
+                                            @if (row.VisibleChanges.Count == 0)
+                                            {
+                                                <span>—</span>
+                                            }
+                                            else
+                                            {
+                                                @foreach (var line in row.VisibleChanges)
+                                                {
+                                                    <div>@line</div>
+                                                }
+                                                @if (row.MoreChanges > 0)
+                                                {
+                                                    <div>+@row.MoreChanges more</div>
+                                                }
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="stock-history-pagination">
+                <a class="button-secondary @(Model.Page <= 1 ? "disabled" : "")" href="@Url.Action("Index", new { entity = Model.Entity, action = Model.Action, user = Model.User, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd"), page = Math.Max(1, Model.Page - 1) })">Previous</a>
+                <span>Page @Model.Page of @Model.PageCount</span>
+                <a class="button-secondary @(Model.Page >= Model.PageCount ? "disabled" : "")" href="@Url.Action("Index", new { entity = Model.Entity, action = Model.Action, user = Model.User, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd"), page = Math.Min(Model.PageCount, Model.Page + 1) })">Next</a>
+            </div>
+        </section>
+    </div>
+</section>

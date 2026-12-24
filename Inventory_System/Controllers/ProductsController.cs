@@ -21,6 +21,7 @@ public class ProductsController : CrudControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> Create()
     {
         return await FormAsync(new ProductInput(), null);
@@ -146,38 +147,6 @@ public class ProductsController : CrudControllerBase
         try { await Context.SaveChangesAsync(); }
         catch (DbUpdateException exception) { _logger.LogError(exception, "Could not delete product {ProductId}.", id); TempData["Notice"] = "Could not delete this product because it is still in use."; return Redirect("/Home/Index#inventory"); }
         TempData["Notice"] = "Product deleted.";
-        return Redirect("/Home/Index#inventory");
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> StockIn(int id, int quantity, string reason)
-    {
-        try
-        {
-            await _stockService.ApplyAsync(id, quantity, reason, User.FindFirstValue(ClaimTypes.NameIdentifier), new StockIn());
-            TempData["Notice"] = "Stock received.";
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or KeyNotFoundException or DbUpdateException)
-        {
-            TempData["Error"] = exception is InvalidOperationException ? "The stock movement would make inventory invalid." : "The stock movement could not be saved.";
-        }
-        return Redirect("/Home/Index#inventory");
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> StockOut(int id, int quantity, string reason)
-    {
-        try
-        {
-            await _stockService.ApplyAsync(id, quantity, reason, User.FindFirstValue(ClaimTypes.NameIdentifier), new StockOut());
-            TempData["Notice"] = "Stock issued.";
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or KeyNotFoundException or DbUpdateException)
-        {
-            TempData["Error"] = exception is InvalidOperationException ? "There is not enough stock for this movement." : "The stock movement could not be saved.";
-        }
         return Redirect("/Home/Index#inventory");
     }
 

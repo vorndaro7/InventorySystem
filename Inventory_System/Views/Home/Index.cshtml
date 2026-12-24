@@ -23,7 +23,7 @@
                 <input id="product-search" type="search" placeholder="Search products / SKU..." autocomplete="off" />
                 <kbd>⌘ K</kbd>
             </label>
-            <a class="icon-button notification-button" href="#low-stock-alerts" aria-label="Low-stock alerts" title="@(Model.LowStockProducts == 0 ? "No alerts" : $"{Model.LowStockProducts} low-stock alerts")">
+            <a class="icon-button notification-button" href="#low-stock-alerts" aria-label="Low-stock alerts" title="@(Model.HeaderUser.AlertCount == 0 ? "No alerts" : $"{Model.HeaderUser.AlertCount} low-stock alerts")">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
                 @if (Model.HeaderUser.AlertCount > 0) { <span class="notification-dot"></span> }
             </a>
@@ -57,7 +57,31 @@
                 <div class="stat-bottom"><strong>@Model.OutOfStockProducts.ToString("N0")</strong></div>
                 <span class="stat-note">Products with zero units</span>
             </article>
-            <article class="panel alerts-panel" id="low-stock-alerts"><div class="panel-heading"><div><h2>Low-stock alerts</h2><p>Products needing attention</p></div></div>@if (Model.LowStockAlerts.Count == 0) { <p class="workspace-note">No products are below their stock threshold.</p> } else { <ul>@foreach (var product in Model.LowStockAlerts) { <li>@product.Name — @product.Units units (threshold @product.LowStockThreshold)</li> }</ul> }</article>
+            <article class="panel alerts-panel" id="low-stock-alerts">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Low-stock alerts</h2>
+                        <p>@Model.HeaderUser.AlertCount alerts</p>
+                    </div>
+                </div>
+                @if (Model.LowStockAlerts.Count == 0)
+                {
+                    <p class="workspace-note">All products are above their thresholds.</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var product in Model.LowStockAlerts)
+                        {
+                            <li>@product.Name — @product.Units units (threshold @product.LowStockThreshold)</li>
+                        }
+                    </ul>
+                    @if (Model.MoreLowStockAlerts > 0)
+                    {
+                        <p class="workspace-note">and @Model.MoreLowStockAlerts more</p>
+                    }
+                }
+            </article>
         </section>
 
         <section class="insights-grid" aria-label="Inventory insights">

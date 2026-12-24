@@ -33,25 +33,46 @@ public sealed class StockHistoryController : Controller
         var total = await query.CountAsync();
         var pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
         page = Math.Min(page, pageCount);
+        var transactions = await query.OrderByDescending(item => item.TransactionDate)
+            .ThenByDescending(item => item.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+        var userIds = transactions.Select(item => item.UserId)
+            .Where(userId => userId is not null)
+            .Distinct()
+            .ToList();
+        var userEmails = userIds.Count == 0
+            ? new Dictionary<string, string?>()
+            : await _context.Users.AsNoTracking()
+                .Where(user => userIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.Email);
         ViewData["ActiveNav"] = "StockHistory";
         ViewData["ProductCount"] = await _context.Products.CountAsync();
         return View(new StockHistoryViewModel
         {
-            Transactions = await query.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(),
+            Transactions = transactions,
             Products = await _context.Products.AsNoTracking().OrderBy(item => item.Name).ToListAsync(),
+            UserEmails = userEmails,
             ProductId = productId, Type = type, From = from, To = to, Page = page, PageCount = pageCount, PageSize = pageSize
         });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Adjust(int productId, string type, int quantity, string reason)
+    public async Task<IActionResult> Adjust(int productId, string type, int quantity, string? reason)
     {
+        if ((reason?.Trim().Length ?? 0) > 255)
+        {
+            TempData["Error"] = "Reason must be 255 characters or fewer.";
+            return RedirectToAction(nameof(Index));
+        }
+
         try
         {
             StockRule? rule = type == "IN" ? new StockIn() : type == "OUT" ? new StockOut() : null;
             if (rule is null) throw new ArgumentException("Choose IN or OUT.");
-            await _stockService.ApplyAsync(productId, quantity, reason, User.FindFirstValue(ClaimTypes.NameIdentifier), rule);
+            await _stockService.ApplyAsync(productId, quantity, reason ?? string.Empty, User.FindFirstValue(ClaimTypes.NameIdentifier), rule);
             TempData["Notice"] = "Stock adjustment saved.";
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or KeyNotFoundException or DbUpdateException)

@@ -34,7 +34,7 @@
                         <label for="@field.Name">@field.Label</label>
                         @if (field.Options.Count > 0)
                         {
-                            <select id="@field.Name" name="@field.Name" required="@(field.Required ? "required" : null)">
+                            <select id="@field.Name" name="@field.Name" required="@(field.Required ? "required" : null)" disabled="@(field.ReadOnly ? "disabled" : null)">
                                 @foreach (var option in field.Options)
                                 {
                                     if (option.Value == field.Value)
@@ -56,7 +56,8 @@
                                    value="@field.Value"
                                    required="@(field.Required ? "required" : null)"
                                    step="@field.Step"
-                                   min="@field.Minimum" />
+                                   min="@field.Minimum"
+                                   readonly="@(field.ReadOnly ? "readonly" : null)" />
                         }
                     </div>
                 }

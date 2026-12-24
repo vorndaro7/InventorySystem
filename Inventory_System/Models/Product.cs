@@ -1,11 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 
 namespace Inventory_System.Models;
 
 public partial class Product
 {
+    public static readonly Expression<Func<Product, bool>> LowStockAlertRule = product => product.Units <= product.LowStockThreshold;
+
     public int Id { get; set; }
 
     public string Name { get; set; } = null!;
@@ -26,13 +29,6 @@ public partial class Product
         }
 
         Units = nextUnits;
-    }
-
-    [NotMapped]
-    public int StockQuantity
-    {
-        get => Units;
-        set => Apply(value - Units);
     }
 
     public int LowStockThreshold { get; set; }

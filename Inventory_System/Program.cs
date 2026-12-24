@@ -1,8 +1,11 @@
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Identity;
 using System.Globalization;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using InventorySystem.Data;
 using Inventory_System.Services;
@@ -30,12 +33,13 @@ var connectionString = builder.Configuration
 
 // Connect Entity Framework Core to MySQL
 var serverVersion = ServerVersion.AutoDetect(connectionString);
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(
-        connectionString,
-        serverVersion
-    )
-);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+builder.Services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
+{
+    options.UseMySql(connectionString, serverVersion);
+    options.AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>());
+});
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<HeaderUserFactory>();
 
@@ -62,6 +66,10 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 })
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+});
 
 // Require a signed-in user for application pages; Identity login and registration pages opt out.
 builder.Services.AddAuthorization(options =>
@@ -84,7 +92,9 @@ builder.Services.AddControllersWithViews();
 // Enable Razor Pages (required for Identity UI)
 builder.Services.AddRazorPages(options =>
 {
-    options.Conventions.AuthorizePage("/Account/Register", "AdminOnly");
+    options.Conventions.AuthorizeAreaPage("Identity", "/Account/Register", "AdminOnly");
+    options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Login");
+    options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Logout");
 });
 
 
@@ -165,25 +175,49 @@ app.MapRazorPages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapGet("/dev/reset-admin", () => Results.Content("""
-        <!doctype html><html><body>
-        <h1>Reset admin password</h1>
-        <form method="post" action="/dev/reset-admin">
-            <label>New password <input name="password" type="password" minlength="6" required /></label>
-            <button type="submit">Reset password</button>
-        </form>
-        </body></html>
-        """, "text/html")).AllowAnonymous();
-
-    app.MapPost("/dev/reset-admin", async (HttpRequest request, UserManager<IdentityUser> userManager) =>
+    app.MapGet("/dev/reset-admin", (HttpContext context, IAntiforgery antiforgery) =>
     {
-        var form = await request.ReadFormAsync();
-        var password = form["password"].ToString();
-        if (password.Length < 6)
+        if (!IsLoopbackRequest(context))
         {
-            return Results.BadRequest("Password must be at least 6 characters.");
+            return Results.NotFound();
         }
 
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        var page = """
+            <!doctype html>
+            <html lang="en">
+            <head><meta charset="utf-8"><title>Reset admin password</title></head>
+            <body>
+                <h1>Reset admin password</h1>
+                <form method="post" action="/dev/reset-admin">
+                    <input name="__RequestVerificationToken" type="hidden" value="__TOKEN__">
+                    <label>New password <input name="password" type="password" autocomplete="new-password" minlength="6" required></label><br>
+                    <button type="submit">Reset password</button>
+                </form>
+            </body>
+            </html>
+            """;
+        return Results.Content(page.Replace("__TOKEN__", tokens.RequestToken, StringComparison.Ordinal), "text/html");
+    });
+
+    app.MapPost("/dev/reset-admin", async (HttpContext context, IAntiforgery antiforgery, UserManager<IdentityUser> userManager) =>
+    {
+        if (!IsLoopbackRequest(context))
+        {
+            return Results.NotFound();
+        }
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("The form expired. Reload the page and try again.");
+        }
+
+        var form = await context.Request.ReadFormAsync();
+        var password = form["password"].ToString();
         var user = await userManager.FindByEmailAsync("admin@gmail.com");
         if (user is null)
         {
@@ -193,11 +227,16 @@ if (app.Environment.IsDevelopment())
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
         var result = await userManager.ResetPasswordAsync(user, token, password);
         return result.Succeeded
-            ? Results.Content("Admin password reset successfully. You may close this page and sign in.", "text/plain")
+            ? Results.Content("Admin password reset.", "text/plain")
             : Results.BadRequest(string.Join(" ", result.Errors.Select(error => error.Description)));
-    }).AllowAnonymous();
+    });
 }
 
+static bool IsLoopbackRequest(HttpContext context)
+{
+    var remoteAddress = context.Connection.RemoteIpAddress;
+    return remoteAddress is not null && IPAddress.IsLoopback(remoteAddress);
+}
 
 // ==========================================
 // 7. RUN APPLICATION

@@ -61,13 +61,13 @@ public class ShipmentsController : CrudControllerBase
             return NotFound();
         }
 
-        if (shipment.StockApplied)
+        if (shipment.StockApplied && shipment.Status != "In transit")
         {
-            TempData["Notice"] = "This shipment cannot be changed. Correct stock with a stock adjustment.";
+            TempData["Notice"] = "Delivered shipments are final. Correct stock with a stock adjustment.";
             return RedirectToAction("Shipments", "Home");
         }
 
-        return await FormAsync(ToInput(shipment), id);
+        return await FormAsync(ToInput(shipment), id, shipment.StockApplied);
     }
 
     [HttpPost]
@@ -82,7 +82,18 @@ public class ShipmentsController : CrudControllerBase
 
         if (shipment.StockApplied)
         {
-            TempData["Notice"] = "This shipment cannot be changed. Correct stock with a stock adjustment.";
+            if (shipment.Status != "In transit" || input.Status != "Delivered")
+            {
+                TempData["Notice"] = shipment.Status == "Delivered"
+                    ? "Delivered shipments are final. Correct stock with a stock adjustment."
+                    : "A shipped shipment can only move from In transit to Delivered.";
+                return RedirectToAction("Shipments", "Home");
+            }
+
+            shipment.Status = "Delivered";
+            try { await Context.SaveChangesAsync(); }
+            catch (DbUpdateException exception) { _logger.LogError(exception, "Could not deliver shipment {ShipmentId}.", id); TempData["Notice"] = "Could not update this shipment. Please try again."; return RedirectToAction("Shipments", "Home"); }
+            TempData["Notice"] = "Shipment delivered.";
             return RedirectToAction("Shipments", "Home");
         }
 
@@ -153,7 +164,7 @@ public class ShipmentsController : CrudControllerBase
         }
     }
 
-    private async Task<IActionResult> FormAsync(ShipmentInput input, int? id)
+    private async Task<IActionResult> FormAsync(ShipmentInput input, int? id, bool stockApplied = false)
     {
         var products = await Context.Products.AsNoTracking().OrderBy(item => item.Name).ToListAsync();
 
@@ -166,13 +177,13 @@ public class ShipmentsController : CrudControllerBase
             "Shipments",
             "Shipments",
             [
-                TextField(nameof(input.ShipmentNumber), "Shipment number", input.ShipmentNumber, required: true),
-                SelectField(nameof(input.ProductId), "Product", input.ProductId == 0 ? null : input.ProductId.ToString(CultureInfo.InvariantCulture), products.Select(item => new CrudOption(item.Id.ToString(CultureInfo.InvariantCulture), $"{item.Name} ({item.Sku})")).ToList(), required: true),
-                TextField(nameof(input.Quantity), "Quantity", input.Quantity.ToString(CultureInfo.InvariantCulture), required: true, type: "number", step: "1", minimum: "1"),
-                SelectField(nameof(input.Status), "Status", input.Status, new[] { "Preparing", "In transit", "Delivered" }.Select(value => new CrudOption(value, value)).ToList(), required: true),
-                TextField(nameof(input.Destination), "Destination", input.Destination, required: true),
-                TextField(nameof(input.ShippedAt), "Ship date", input.ShippedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), required: true, type: "date"),
-                TextField(nameof(input.ExpectedDelivery), "Expected delivery", input.ExpectedDelivery.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), required: true, type: "date")
+                TextField(nameof(input.ShipmentNumber), "Shipment number", input.ShipmentNumber, required: true, readOnly: stockApplied),
+                SelectField(nameof(input.ProductId), "Product", input.ProductId == 0 ? null : input.ProductId.ToString(CultureInfo.InvariantCulture), products.Select(item => new CrudOption(item.Id.ToString(CultureInfo.InvariantCulture), $"{item.Name} ({item.Sku})")).ToList(), required: true, readOnly: stockApplied),
+                TextField(nameof(input.Quantity), "Quantity", input.Quantity.ToString(CultureInfo.InvariantCulture), required: true, type: "number", step: "1", minimum: "1", readOnly: stockApplied),
+                SelectField(nameof(input.Status), "Status", input.Status, (stockApplied ? new[] { "In transit", "Delivered" } : new[] { "Preparing", "In transit", "Delivered" }).Select(value => new CrudOption(value, value)).ToList(), required: true),
+                TextField(nameof(input.Destination), "Destination", input.Destination, required: true, readOnly: stockApplied),
+                TextField(nameof(input.ShippedAt), "Ship date", input.ShippedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), required: true, type: "date", readOnly: stockApplied),
+                TextField(nameof(input.ExpectedDelivery), "Expected delivery", input.ExpectedDelivery.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), required: true, type: "date", readOnly: stockApplied)
             ],
             id);
     }

@@ -1,0 +1,14 @@
+@model Inventory_System.Models.CreateUserInput
+<section class="dashboard">
+    <header class="topbar"><div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Add user</h1><p class="page-subtitle">Create an account and choose its access role.</p></div></div></header>
+    <div class="dashboard-content stock-history-content"><section class="panel crud-panel">
+        <form method="post" asp-action="Create" class="crud-form">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="form-validation"></div>
+            <div class="form-field"><label asp-for="Email"></label><input asp-for="Email" type="email" maxlength="256" autocomplete="email" /><span asp-validation-for="Email" class="text-danger"></span></div>
+            <div class="form-field"><label asp-for="Password"></label><input asp-for="Password" type="password" autocomplete="new-password" /><span asp-validation-for="Password" class="text-danger"></span></div>
+            <div class="form-field"><label asp-for="Role"></label><select asp-for="Role"><option>Viewer</option><option>Staff</option><option>Admin</option></select><span asp-validation-for="Role" class="text-danger"></span></div>
+            <div class="form-actions"><button class="button-primary" type="submit">Create user</button><a class="button-secondary" asp-action="Index">Cancel</a></div>
+        </form>
+    </section></div>
+</section>

@@ -31,6 +31,8 @@ public sealed class CrudField
 
     public bool Required { get; init; }
 
+    public bool ReadOnly { get; init; }
+
     public string? Step { get; init; }
 
     public string? Minimum { get; init; }

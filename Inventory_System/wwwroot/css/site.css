@@ -78,9 +78,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .sidebar-link:not([aria-current="page"]).active { border-color: transparent; background: transparent; color: #9da3b0; }
 .nav-count { margin-left: auto; padding: 2px 7px; border-radius: 10px; background: #292536; color: #b6a4fb; font-size: 10px; }
 .sidebar-bottom { flex: 0 0 auto; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); background: var(--sidebar); }
-.help-link { margin-bottom: 15px; }
-.help-link, .help-link:hover { color: #9da3b0; }
-.help-link:hover { border-color: #272b36; background: #171a22; color: #eef0f6; }
 .sidebar-account { display: flex; min-height: 60px; align-items: center; gap: 10px; padding: 10px 6px 0; border-top: 1px solid #252833; }
 .avatar { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; border: 1px solid #453c63; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #f2b69a, #9f6678 58%, #51437b); color: #fff; font-size: 9px; font-weight: 750; box-shadow: inset 0 0 0 2px #15131d; }
 .account-avatar { width: 31px; height: 31px; }
@@ -309,7 +306,6 @@ kbd { flex: 0 0 auto; padding: 2px 4px; border: 1px solid #313541; border-radius
   .sidebar-link svg { width: 18px; height: 18px; }
   .sidebar-link.active::before { position: absolute; left: -9px; width: 3px; height: 22px; border-radius: 0 3px 3px 0; background: #a48aff; content: ""; }
   .sidebar-bottom { display: flex; width: 100%; align-items: center; flex-direction: column; }
-  .help-link { margin-bottom: 12px; }
   .sidebar-account { justify-content: center; padding: 12px 0 0; }
   .main-content { margin-left: 72px; }
   .user-copy { display: flex; }
@@ -355,7 +351,6 @@ kbd { flex: 0 0 auto; padding: 2px 4px; border: 1px solid #313541; border-radius
   .sidebar-link svg { width: 16px; height: 16px; }
   .sidebar-link.active::before { display: none; }
   .sidebar-bottom { display: block; }
-  .help-link { margin-bottom: 15px; }
   .sidebar-account { justify-content: flex-start; padding: 10px 6px 0; }
   .sidebar-account .account-label { display: flex; }
   .sidebar-account .navbar-nav { display: flex; }

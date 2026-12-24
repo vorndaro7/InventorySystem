@@ -313,6 +313,7 @@ namespace Inventory_System.Migrations
 
                     b.Property<int>("Units")
                         .HasColumnType("int")
+                        .IsConcurrencyToken()
                         .HasColumnName("stock_quantity");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -679,7 +680,8 @@ namespace Inventory_System.Migrations
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Notes")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("notes");
 
                     b.Property<int>("ProductId")
@@ -691,7 +693,7 @@ namespace Inventory_System.Migrations
                         .HasColumnName("quantity");
 
                     b.Property<DateTime>("TransactionDate")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("datetime")
                         .HasColumnName("transaction_date");
 
                     b.Property<string>("TransactionType")
@@ -700,7 +702,8 @@ namespace Inventory_System.Migrations
                         .HasColumnName("transaction_type");
 
                     b.Property<string>("UserId")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");

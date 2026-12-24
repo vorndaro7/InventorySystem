@@ -1,5 +1,6 @@
 ﻿@{
     Layout = Context.Request.Path.StartsWithSegments("/Identity/Account/Manage")
+        || Context.Request.Path.StartsWithSegments("/Identity/Account/AccessDenied")
         ? "/Views/Shared/_Layout.cshtml"
         : "/Views/Shared/_AuthLayout.cshtml";
 }

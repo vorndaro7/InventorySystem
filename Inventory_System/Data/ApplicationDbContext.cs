@@ -30,6 +30,8 @@ public class ApplicationDbContext : IdentityDbContext
 
     public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
 
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -229,15 +231,32 @@ public class ApplicationDbContext : IdentityDbContext
             entity.Property(transaction => transaction.ProductId).HasColumnName("product_id");
             entity.Property(transaction => transaction.TransactionType).HasColumnName("transaction_type").HasColumnType("enum('IN','OUT')").IsRequired();
             entity.Property(transaction => transaction.Quantity).HasColumnName("quantity");
-            entity.Property(transaction => transaction.Notes).HasColumnName("notes");
-            entity.Property(transaction => transaction.UserId).HasColumnName("user_id");
-            entity.Property(transaction => transaction.TransactionDate).HasColumnName("transaction_date");
+            entity.Property(transaction => transaction.Notes).HasColumnName("notes").HasMaxLength(255);
+            entity.Property(transaction => transaction.UserId).HasColumnName("user_id").HasMaxLength(255);
+            entity.Property(transaction => transaction.TransactionDate).HasColumnName("transaction_date").HasColumnType("datetime");
             entity.HasIndex(transaction => transaction.ProductId).HasDatabaseName("fk_transactions_product");
             entity.HasOne(transaction => transaction.Product)
                 .WithMany(product => product.StockTransactions)
                 .HasForeignKey(transaction => transaction.ProductId)
                 .HasConstraintName("fk_transactions_product")
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AuditLog>(entity =>
+        {
+            entity.ToTable("audit_logs");
+            entity.HasKey(log => log.Id);
+            entity.Property(log => log.Id).HasColumnName("id");
+            entity.Property(log => log.CreatedAt).HasColumnName("created_at").HasColumnType("datetime");
+            entity.Property(log => log.UserId).HasColumnName("user_id").HasMaxLength(255);
+            entity.Property(log => log.UserName).HasColumnName("user_name").HasMaxLength(256);
+            entity.Property(log => log.Action).HasColumnName("action").HasMaxLength(16).IsRequired();
+            entity.Property(log => log.EntityName).HasColumnName("entity_name").HasMaxLength(64).IsRequired();
+            entity.Property(log => log.EntityId).HasColumnName("entity_id");
+            entity.Property(log => log.EntityLabel).HasColumnName("entity_label").HasMaxLength(200).IsRequired();
+            entity.Property(log => log.Changes).HasColumnName("changes").HasColumnType("longtext");
+            entity.HasIndex(log => log.CreatedAt).HasDatabaseName("ix_audit_logs_created_at");
+            entity.HasIndex(log => new { log.EntityName, log.EntityId }).HasDatabaseName("ix_audit_logs_entity_name_entity_id");
         });
     }
 }

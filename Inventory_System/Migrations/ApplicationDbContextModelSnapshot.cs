@@ -22,6 +22,66 @@ namespace Inventory_System.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("Inventory_System.Models.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Changes")
+                        .HasColumnType("longtext")
+                        .HasColumnName("changes");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("EntityId")
+                        .HasColumnType("int")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityLabel")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("entity_label");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("entity_name");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("user_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_audit_logs_created_at");
+
+                    b.HasIndex("EntityName", "EntityId")
+                        .HasDatabaseName("ix_audit_logs_entity_name_entity_id");
+
+                    b.ToTable("audit_logs", (string)null);
+                });
+
             modelBuilder.Entity("Inventory_System.Models.CashTransaction", b =>
                 {
                     b.Property<int>("Id")
@@ -309,6 +369,7 @@ namespace Inventory_System.Migrations
                         .HasColumnName("supplier_id");
 
                     b.Property<int>("Units")
+                        .IsConcurrencyToken()
                         .HasColumnType("int")
                         .HasColumnName("stock_quantity");
 
@@ -490,10 +551,6 @@ namespace Inventory_System.Migrations
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("datetime");
 
-                    b.Property<bool>("StockApplied")
-                        .HasDefaultValue(false)
-                        .HasColumnType("tinyint(1)");
-
                     b.Property<string>("OrderNumber")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -509,6 +566,12 @@ namespace Inventory_System.Migrations
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("varchar(24)");
+
+                    b.Property<bool>("StockApplied")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("stock_applied");
 
                     b.Property<int>("SupplierId")
                         .HasColumnType("int");
@@ -537,8 +600,8 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-031",
                             ProductId = 6,
                             Quantity = 10,
-                            StockApplied = false,
                             Status = "In transit",
+                            StockApplied = false,
                             SupplierId = 1,
                             UnitCost = 150.00m
                         },
@@ -550,8 +613,8 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-032",
                             ProductId = 5,
                             Quantity = 30,
-                            StockApplied = false,
                             Status = "Approved",
+                            StockApplied = false,
                             SupplierId = 2,
                             UnitCost = 22.50m
                         },
@@ -563,8 +626,8 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-033",
                             ProductId = 7,
                             Quantity = 20,
-                            StockApplied = true,
                             Status = "Received",
+                            StockApplied = true,
                             SupplierId = 3,
                             UnitCost = 38.00m
                         },
@@ -576,8 +639,8 @@ namespace Inventory_System.Migrations
                             OrderNumber = "PO-2026-034",
                             ProductId = 9,
                             Quantity = 15,
-                            StockApplied = false,
                             Status = "Pending",
+                            StockApplied = false,
                             SupplierId = 1,
                             UnitCost = 32.00m
                         });
@@ -613,14 +676,16 @@ namespace Inventory_System.Migrations
                     b.Property<DateTime>("ShippedAt")
                         .HasColumnType("datetime");
 
-                    b.Property<bool>("StockApplied")
-                        .HasDefaultValue(false)
-                        .HasColumnType("tinyint(1)");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("varchar(24)");
+
+                    b.Property<bool>("StockApplied")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("stock_applied");
 
                     b.HasKey("Id");
 
@@ -639,10 +704,10 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 1,
                             Quantity = 18,
-                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-074",
                             ShippedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Delivered"
+                            Status = "Delivered",
+                            StockApplied = true
                         },
                         new
                         {
@@ -651,10 +716,10 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 10,
                             Quantity = 12,
-                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-075",
                             ShippedAt = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "In transit"
+                            Status = "In transit",
+                            StockApplied = true
                         },
                         new
                         {
@@ -663,10 +728,10 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 19, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 4,
                             Quantity = 24,
-                            StockApplied = false,
                             ShipmentNumber = "SHP-2026-076",
                             ShippedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Preparing"
+                            Status = "Preparing",
+                            StockApplied = false
                         },
                         new
                         {
@@ -675,10 +740,10 @@ namespace Inventory_System.Migrations
                             ExpectedDelivery = new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             ProductId = 8,
                             Quantity = 40,
-                            StockApplied = true,
                             ShipmentNumber = "SHP-2026-077",
                             ShippedAt = new DateTime(2026, 12, 13, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "In transit"
+                            Status = "In transit",
+                            StockApplied = true
                         });
                 });
 
@@ -692,7 +757,8 @@ namespace Inventory_System.Migrations
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Notes")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("notes");
 
                     b.Property<int>("ProductId")
@@ -704,7 +770,7 @@ namespace Inventory_System.Migrations
                         .HasColumnName("quantity");
 
                     b.Property<DateTime>("TransactionDate")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("datetime")
                         .HasColumnName("transaction_date");
 
                     b.Property<string>("TransactionType")
@@ -713,7 +779,8 @@ namespace Inventory_System.Migrations
                         .HasColumnName("transaction_type");
 
                     b.Property<string>("UserId")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");

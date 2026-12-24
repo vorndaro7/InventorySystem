@@ -32,12 +32,12 @@ public sealed class HeaderUserFactory
         var hour = DateTime.Now.Hour;
         return new HeaderUserViewModel
         {
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? "Member" : displayName,
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? "Viewer" : displayName,
             Initials = string.IsNullOrWhiteSpace(initials) ? "?" : initials,
-            RoleName = roles.FirstOrDefault() ?? "Member",
+            RoleName = roles.FirstOrDefault() ?? "Viewer",
             Email = email,
             GreetingWord = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening",
-            AlertCount = await _context.Products.CountAsync(product => product.Units <= product.LowStockThreshold)
+            AlertCount = await _context.Products.CountAsync(Product.LowStockAlertRule)
         };
     }
 }

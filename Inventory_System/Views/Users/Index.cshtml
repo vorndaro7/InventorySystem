@@ -1,0 +1,29 @@
+@model Inventory_System.Models.UserManagementViewModel
+<section class="dashboard">
+    <header class="topbar"><div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Users</h1><p class="page-subtitle">Manage accounts and access roles.</p></div></div><div class="topbar-actions"><a class="button-primary" asp-action="Create">Add user</a></div></header>
+    <div class="dashboard-content stock-history-content">
+        @if (TempData["Notice"] is string notice) { <p class="workspace-alert" role="status">@notice</p> }
+        @if (TempData["Error"] is string error) { <p class="workspace-alert" role="alert">@error</p> }
+        <div class="stats-grid">
+            <article class="stat-card"><div class="stat-top">Total users</div><div class="stat-bottom"><strong>@Model.TotalUsers</strong></div></article>
+            <article class="stat-card"><div class="stat-top">Admins</div><div class="stat-bottom"><strong>@Model.Admins</strong></div></article>
+            <article class="stat-card"><div class="stat-top">Staff</div><div class="stat-bottom"><strong>@Model.Staff</strong></div></article>
+            <article class="stat-card"><div class="stat-top">Viewers</div><div class="stat-bottom"><strong>@Model.Viewers</strong></div></article>
+        </div>
+        <section class="panel inventory-panel stock-history-panel">
+            <div class="panel-heading stock-history-toolbar"><div><h2>User accounts</h2><p>Search and update access</p></div><form method="get" class="stock-history-filters"><input type="search" name="search" value="@Model.Search" placeholder="Search email" aria-label="Search email" /><button class="button-secondary" type="submit">Search</button><a class="button-secondary" asp-action="Index">Reset</a></form></div>
+            @if (Model.Users.Count == 0) { <div class="empty-state"><span>—</span><strong>No users found</strong><p>Try another email search.</p></div> }
+            else
+            {
+                <div class="table-wrap"><table class="inventory-table stock-history-table"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                @foreach (var user in Model.Users)
+                {
+                    var tone = user.Role == "Admin" ? "danger" : user.Role == "Staff" ? "warning" : "";
+                    <tr><td>@user.Email</td><td><span class="status-badge @tone"><i></i>@user.Role</span></td><td>@(user.Locked ? "Locked" : "Active")</td><td><form class="table-actions" method="post" asp-action="ChangeRole"><input type="hidden" name="userId" value="@user.Id" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="page" value="@Model.Page" /><select name="role" aria-label="Role for @user.Email"><option selected="@(user.Role == "Admin")">Admin</option><option selected="@(user.Role == "Staff")">Staff</option><option selected="@(user.Role == "Viewer")">Viewer</option></select><button class="button-secondary" type="submit">Save</button>@Html.AntiForgeryToken()</form></td></tr>
+                }
+                </tbody></table></div>
+            }
+            <div class="stock-history-pagination"><a class="button-secondary @(Model.Page <= 1 ? "disabled" : "")" href="@Url.Action("Index", new { search = Model.Search, page = Math.Max(1, Model.Page - 1) })">Previous</a><span>Page @Model.Page of @Model.PageCount</span><a class="button-secondary @(Model.Page >= Model.PageCount ? "disabled" : "")" href="@Url.Action("Index", new { search = Model.Search, page = Math.Min(Model.PageCount, Model.Page + 1) })">Next</a></div>
+        </section>
+    </div>
+</section>
